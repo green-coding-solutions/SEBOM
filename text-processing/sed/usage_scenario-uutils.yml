@@ -11,6 +11,7 @@ custom_metrics:
 services:
   rust:
     image: rust:latest
+    entrypoint: ["sleep", "infinity"]
     setup-commands:
       - command: apt-get update && apt-get install -y curl
       - command: git clone --depth 1 --branch 0.1.1 https://github.com/uutils/sed.git /tmp/uutils-src

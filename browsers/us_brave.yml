@@ -23,6 +23,7 @@ label:
 services:
   bench-service:
     image: ubuntu:24.04
+    entrypoint: ["sleep", "infinity"]
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
     environment:

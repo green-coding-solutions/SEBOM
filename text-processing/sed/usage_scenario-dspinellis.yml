@@ -11,6 +11,7 @@ custom_metrics:
 services:
   rust:
     image: rust:latest
+    entrypoint: ["sleep", "infinity"]
     volumes:
       - ../../sed:/tmp/dspinellis-src:ro
     setup-commands:

@@ -11,6 +11,7 @@ custom_metrics:
 services:
   fedora:
     image: fedora:44
+    entrypoint: ["sleep", "infinity"]
     setup-commands:
       - command: dnf install -y curl
 
