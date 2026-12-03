@@ -18,6 +18,7 @@ services:
 
 flow:
   - name: Prepare
+    hidden: True
     container: rust
     commands:
       - type: console
