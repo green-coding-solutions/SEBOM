@@ -24,7 +24,7 @@ services:
       - ./1MB.bin:/var/www/static/1MB.bin
       - ./10MB.bin:/var/www/static/10MB.bin
       - ./100MB.bin:/var/www/static/100MB.bin
-      - ./1GB.bin:/var/www/static/1GB.bin
+      - ./1000MB.bin:/var/www/static/1000MB.bin
 ```
 
 nginx.conf
