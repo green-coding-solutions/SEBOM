@@ -15,7 +15,6 @@ services:
     volumes:
       - ../../sed:/tmp/dspinellis-src:ro
     setup-commands:
-      - command: apt-get update && apt-get install -y curl
       - command: cargo build --release --manifest-path /tmp/dspinellis-src/Cargo.toml --target-dir /tmp/dspinellis-build
 
 flow:

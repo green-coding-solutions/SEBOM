@@ -13,7 +13,6 @@ services:
     image: rust:latest
     entrypoint: ["sleep", "infinity"]
     setup-commands:
-      - command: apt-get update && apt-get install -y curl
       - command: git clone --depth 1 --branch 0.1.1 https://github.com/uutils/sed.git /tmp/uutils-src
       - command: cargo build --release --manifest-path /tmp/uutils-src/Cargo.toml --target-dir /tmp/uutils-build
 
