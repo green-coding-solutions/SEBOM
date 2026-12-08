@@ -5,38 +5,49 @@ description: This is the green code label benchmark script
 
 ignore-unsupported-compose: true
 
-label:
-  - open_source: true
-  - no_advertisement: true
-  - free_updates: true
-  - documentation_link: http://docs.green-coding.io
-  - website_link: http://www.green-coding.io
-  - sub_packages:
-  - file_formats:
-    - text/pdf
-  - accessibility: true
-  - architectures:
-    - x86
-    - arm64
-
-
 services:
   bench-service:
-    image: ribalba/nyxt
+    image: ubuntu:24.04
+    entrypoint: ["sleep", "infinity"]
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
     environment:
       DISPLAY: ":0"
+    # Nyxt only ships as a Flatpak, and every `flatpak run` goes through bwrap.
+    # bwrap works without any capability if it runs as a normal user and these
+    # three are set. apparmor=parrot-flatpak is a host profile that the cluster
+    # machines load for the Parrot benchmarks. Docker's default AppArmor profile
+    # denies the mount bwrap needs.
     docker-run-args:
       - --shm-size=4gb
-      - --privileged
-
+      - --security-opt seccomp=unconfined
+      - --security-opt systempaths=unconfined
+      - --security-opt apparmor=parrot-flatpak
+    setup-commands:
+      - command: echo "tzdata tzdata/Areas select Europe" | debconf-set-selections
+        shell: /bin/bash
+      - command: echo "tzdata tzdata/Zones/Europe select Berlin" | debconf-set-selections
+        shell: /bin/bash
+      - command: echo 'Acquire::http::Proxy "http://192.168.1.243:3142";' >> /etc/apt/apt.conf.d/01proxy
+        shell: /bin/bash
+      - command: echo 'Acquire::HTTPS::Proxy "false";' >> /etc/apt/apt.conf.d/01proxy
+        shell: /bin/bash
+      - command: apt update
+      - command: apt install -y xxd
+      - command: apt install -y dbus dbus-x11
+      - command: apt install -y flatpak
+      - command: mkdir -p /run/dbus
+      - command: dbus-daemon --system --fork
+      - command: head -c 16 /dev/urandom | xxd -p > /etc/machine-id
+        shell: /bin/bash
+      - command: flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      # bwrap only takes its unprivileged path as a normal user, so Nyxt runs as
+      # the ubuntu user (uid 1000) of the image, with its own runtime directory.
+      - command: mkdir -p /run/user/1000
+      - command: chown ubuntu:ubuntu /run/user/1000
+      - command: chmod 700 /run/user/1000
     networks:
       - benchmark
-    setup-commands:
-      - command: apt update
-      - command: apt install -y flatpak
-      - command: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
   speedometer:
     build: .
@@ -54,31 +65,52 @@ flow:
         command: flatpak install -y --noninteractive flathub engineer.atlas.Nyxt
 
 
+  - name: sleep
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
 
   - name: idle
     container: bench-service
     commands:
       - type: console
-        command: timeout -s SIGKILL 60 runuser -u nyxtuser ./nyxt
+        command: runuser -u ubuntu -- env HOME=/home/ubuntu XDG_RUNTIME_DIR=/run/user/1000 dbus-run-session -- timeout -s SIGKILL 60 flatpak run engineer.atlas.Nyxt
         ignore-errors: True
 
 
+  - name: sleep2
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
 
   - name: run
     container: bench-service
     commands:
       - type: console
-        command: timeout -s SIGKILL 120 runuser -u nyxtuser ./nyxt  http://speedometer:8080?startAutomatically=true
+        command: runuser -u ubuntu -- env HOME=/home/ubuntu XDG_RUNTIME_DIR=/run/user/1000 dbus-run-session -- timeout -s SIGKILL 120 flatpak run engineer.atlas.Nyxt http://speedometer:8080?startAutomatically=true
         ignore-errors: True
 
 
+  - name: sleep3
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
 
   - name: uninstall
     container: bench-service
     commands:
       - type: console
-        command: flatpak uninstall -y engineer.atlas.Nyxt
+        command: flatpak uninstall -y --noninteractive engineer.atlas.Nyxt
+      # The other browsers use apt purge --auto-remove. --unused is the Flatpak
+      # counterpart and also removes the runtimes the install pulled in.
+      - type: console
+        command: flatpak uninstall -y --noninteractive --unused
 
 networks:
   benchmark:
-

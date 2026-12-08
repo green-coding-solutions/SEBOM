@@ -1,23 +1,10 @@
 ---
-name: chrome
+name: firefox
 author: Didi Hoffmann
 description: This is the green code label benchmark script
 
 ignore-unsupported-compose: true
 
-label:
-  - open_source: true
-  - no_advertisement: true
-  - free_updates: true
-  - documentation_link: http://docs.green-coding.io
-  - website_link: http://www.green-coding.io
-  - sub_packages:
-  - file_formats:
-    - text/pdf
-  - accessibility: true
-  - architectures:
-    - x86
-    - arm64
 services:
   bench-service:
     image: ubuntu:24.04
@@ -78,6 +65,13 @@ flow:
 
 
 
+  - name: sleep
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
   - name: idle
     container: bench-service
     commands:
@@ -87,6 +81,13 @@ flow:
 
 
 
+  - name: sleep2
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
   - name: run
     container: bench-service
     commands:
@@ -95,6 +96,13 @@ flow:
         ignore-errors: True
 
 
+
+  - name: sleep3
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
 
   - name: uninstall
     container: bench-service

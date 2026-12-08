@@ -1,0 +1,108 @@
+---
+name: pale_moon
+author: Didi Hoffmann
+description: This is the green code label benchmark script
+
+ignore-unsupported-compose: true
+
+services:
+  bench-service:
+    image: ubuntu:24.04
+    entrypoint: ["sleep", "infinity"]
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+    environment:
+      DISPLAY: ":0"
+    docker-run-args:
+      - --shm-size=4gb
+      - --security-opt seccomp=unconfined
+    setup-commands:
+      - command: echo "tzdata tzdata/Areas select Europe" | debconf-set-selections
+        shell: /bin/bash
+      - command: echo "tzdata tzdata/Zones/Europe select Berlin" | debconf-set-selections
+        shell: /bin/bash
+      - command: echo 'Acquire::http::Proxy "http://192.168.1.243:3142";' >> /etc/apt/apt.conf.d/01proxy
+        shell: /bin/bash
+      - command: echo 'Acquire::HTTPS::Proxy "false";' >> /etc/apt/apt.conf.d/01proxy
+        shell: /bin/bash
+      - command: apt update
+      - command: apt install -y xxd
+      - command: apt install -y wget
+      - command: apt install -y dbus dbus-x11
+      - command: mkdir -p /run/dbus
+      - command: dbus-daemon --system --fork
+      - command: head -c 16 /dev/urandom | xxd -p > /etc/machine-id
+        shell: /bin/bash
+    networks:
+      - benchmark
+
+
+  speedometer:
+    build: .
+    container_name: speedometer
+    ports:
+      - "8080:8080"
+    networks:
+      - benchmark
+
+flow:
+  - name: install
+    container: bench-service
+    commands:
+      - type: console
+        # The OBS repo home:stevenpusser no longer has any packages, so Pale Moon
+        # comes as the official tarball. download.php always redirects to the
+        # current release, the same way apt installs the current version of the
+        # other browsers.
+        command: wget -O palemoon.tar.xz "https://www.palemoon.org/download.php?mirror=eu&bits=64&type=linuxgtk3" && apt install -y xz-utils libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1 libxt6t64 && tar xJf palemoon.tar.xz
+        shell: /bin/bash
+
+
+  - name: sleep
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
+  - name: idle
+    container: bench-service
+    commands:
+      - type: console
+        command: timeout -s SIGKILL 60 ./palemoon/palemoon
+        ignore-errors: True
+
+
+  - name: sleep2
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
+  - name: run
+    container: bench-service
+    commands:
+      - type: console
+        command: timeout -s SIGKILL 120 ./palemoon/palemoon http://speedometer:8080?startAutomatically=true
+        ignore-errors: True
+
+
+  - name: sleep3
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
+  - name: uninstall
+    container: bench-service
+    commands:
+      - type: console
+        command: rm -rf palemoon palemoon.tar.xz
+      - type: console
+        command: apt purge --auto-remove -y xz-utils libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1 libxt6t64
+
+networks:
+  benchmark:
+

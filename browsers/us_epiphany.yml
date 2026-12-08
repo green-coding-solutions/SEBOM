@@ -1,0 +1,110 @@
+---
+name: epiphany
+author: Didi Hoffmann
+description: This is the green code label benchmark script
+
+ignore-unsupported-compose: true
+
+services:
+  bench-service:
+    image: ubuntu:24.04
+    entrypoint: ["sleep", "infinity"]
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+    environment:
+      DISPLAY: ":0"
+      LIBGL_ALWAYS_SOFTWARE: 1
+      # WebKit's own sandbox needs bwrap, which does not work as root in a
+      # container. The Chromium based browsers run with --no-sandbox for the same reason.
+      WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: 1
+    docker-run-args:
+      - --shm-size=4gb
+      - --security-opt seccomp=unconfined
+    setup-commands:
+      - command: echo "tzdata tzdata/Areas select Europe" | debconf-set-selections
+        shell: /bin/bash
+      - command: echo "tzdata tzdata/Zones/Europe select Berlin" | debconf-set-selections
+        shell: /bin/bash
+      - command: echo 'Acquire::http::Proxy "http://192.168.1.243:3142";' >> /etc/apt/apt.conf.d/01proxy
+        shell: /bin/bash
+      - command: echo 'Acquire::HTTPS::Proxy "false";' >> /etc/apt/apt.conf.d/01proxy
+        shell: /bin/bash
+      - command: apt update
+      - command: apt install -y xxd
+      - command: apt install -y wget
+      - command: apt install -y gnupg
+      - command: apt install -y dbus dbus-x11
+      - command: mkdir -p /run/dbus
+      - command: dbus-daemon --system --fork
+      - command: head -c 16 /dev/urandom | xxd -p > /etc/machine-id
+        shell: /bin/bash
+    networks:
+      - benchmark
+
+
+
+  speedometer:
+    build: .
+    container_name: speedometer
+    ports:
+      - "8080:8080"
+    networks:
+      - benchmark
+
+flow:
+  - name: install
+    container: bench-service
+    commands:
+      - type: console
+        command: apt install -y epiphany-browser
+
+
+
+  - name: sleep
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
+  - name: idle
+    container: bench-service
+    commands:
+      - type: console
+        command: timeout -s SIGKILL 60 epiphany
+        ignore-errors: True
+
+
+
+  - name: sleep2
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
+  - name: run
+    container: bench-service
+    commands:
+      - type: console
+        command: timeout -s SIGKILL 120 epiphany http://speedometer:8080?startAutomatically=true
+        ignore-errors: True
+
+
+
+  - name: sleep3
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
+  - name: uninstall
+    container: bench-service
+    commands:
+      - type: console
+        command: apt purge --auto-remove -y epiphany-browser
+
+networks:
+  benchmark:
+

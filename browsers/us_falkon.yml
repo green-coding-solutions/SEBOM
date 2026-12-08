@@ -1,24 +1,9 @@
 ---
-name: chrome
+name: falkon
 author: Didi Hoffmann
 description: This is the green code label benchmark script
 
 ignore-unsupported-compose: true
-
-label:
-  - open_source: false
-  - no_advertisement: true
-  - free_updates: true
-  - documentation_link: http://docs.green-coding.io
-  - website_link: http://www.green-coding.io
-  - sub_packages:
-  - file_formats:
-    - text/pdf
-  - accessibility: true
-  - architectures:
-    - x86
-    - arm64
-
 
 services:
   bench-service:
@@ -31,8 +16,12 @@ services:
       LIBGL_ALWAYS_SOFTWARE: 1
       MESA_GL_VERSION_OVERRIDE: 3.3
       QT_XCB_GL_INTEGRATION: none
+      # Falkon runs as root like the other browsers. QtWebEngine refuses that with
+      # its sandbox on, so it is turned off just like --no-sandbox for Chromium.
+      QTWEBENGINE_DISABLE_SANDBOX: 1
     docker-run-args:
       - --shm-size=4gb
+      - --security-opt seccomp=unconfined
     setup-commands:
       - command: echo "tzdata tzdata/Areas select Europe" | debconf-set-selections
         shell: /bin/bash
@@ -71,23 +60,44 @@ flow:
 
 
 
+  - name: sleep
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
   - name: idle
     container: bench-service
     commands:
       - type: console
-        command: runuser -u ubuntu -- bash -c 'timeout -s SIGKILL 60 falkon'
+        command: timeout -s SIGKILL 60 falkon
         ignore-errors: True
 
 
+
+  - name: sleep2
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
 
   - name: run
     container: bench-service
     commands:
       - type: console
-        command: runuser -u ubuntu -- bash -c 'timeout -s SIGKILL 120 falkon http://speedometer:8080?startAutomatically=true'
+        command: timeout -s SIGKILL 120 falkon http://speedometer:8080?startAutomatically=true
         ignore-errors: True
 
 
+
+  - name: sleep3
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
 
   - name: uninstall
     container: bench-service

@@ -1,24 +1,9 @@
 ---
-name: chrome
+name: vivaldi
 author: Didi Hoffmann
 description: This is the green code label benchmark script
 
 ignore-unsupported-compose: true
-
-label:
-  - open_source: false
-  - no_advertisement: true
-  - free_updates: true
-  - documentation_link: http://docs.green-coding.io
-  - website_link: http://www.green-coding.io
-  - sub_packages:
-  - file_formats:
-    - text/pdf
-  - accessibility: true
-  - architectures:
-    - x86
-    - arm64
-
 
 services:
   bench-service:
@@ -30,6 +15,7 @@ services:
       DISPLAY: ":0"
     docker-run-args:
       - --shm-size=4gb
+      - --security-opt seccomp=unconfined
     setup-commands:
       - command: echo "tzdata tzdata/Areas select Europe" | debconf-set-selections
         shell: /bin/bash
@@ -55,7 +41,6 @@ services:
       - command: apt update
     networks:
       - benchmark
-    shell: /bin/bash
 
 
   speedometer:
@@ -75,6 +60,13 @@ flow:
 
 
 
+  - name: sleep
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
   - name: idle
     container: bench-service
     commands:
@@ -84,6 +76,13 @@ flow:
 
 
 
+  - name: sleep2
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
+
   - name: run
     container: bench-service
     commands:
@@ -92,6 +91,13 @@ flow:
         ignore-errors: True
 
 
+
+  - name: sleep3
+    hidden: True
+    container: bench-service
+    commands:
+      - type: console
+        command: sleep 10
 
   - name: uninstall
     container: bench-service
