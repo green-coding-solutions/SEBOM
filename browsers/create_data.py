@@ -11,28 +11,36 @@ DATA = {
 GMT_URL='http://api.green-coding.internal:9142'
 COMPARE_URL=f"{GMT_URL}/v1/compare?ids="
 
-def get_values(unit, ounit, data):
+def get_values(unit, ounit, data, field='mean'):
     data = next(iter(data.values()))
-
-    if data["mean"] == 0:
-        return f"0.00{unit} ± 0.00%"
+    value = data[field]
 
     if unit == 'us' and ounit == 's':
-        mean_millions = data["mean"] / 1_000_000
+        mean_millions = value / 1_000_000
         unit = 's'
     elif unit == 'ms' and ounit == 's':
-        mean_millions = data["mean"] / 1_000
+        mean_millions = value / 1_000
         unit = 's'
 
     elif unit == 'Bytes' and ounit == 'MB':
-        mean_millions = data["mean"] / 1_000_000
+        mean_millions = value / 1_000_000
         unit = 'MB'
     elif unit == 'uJ' and ounit == 'J':
-        mean_millions = data["mean"] / 1_000_000
+        mean_millions = value / 1_000_000
         unit = 'J'
+    elif unit == 'ugCO2e' and ounit == 'gCO2e':
+        mean_millions = value / 1_000_000
+        unit = 'gCO2e'
     else:
-        mean_millions = data["mean"]
+        mean_millions = value
         unit = unit
+
+    # stddev only exists for the mean and is None if only one run was compared
+    if field != 'mean' or data["stddev"] is None:
+        return f"{mean_millions:.2f}{unit}"
+
+    if data["mean"] == 0:
+        return f"{mean_millions:.2f}{unit} ± 0.00%"
 
     rel_std_pct   = data["stddev"] / data["mean"] * 100
 
@@ -42,21 +50,20 @@ def get_values(unit, ounit, data):
 def get_phase(data):
     return {
         'Machine Energy': get_values(data['psu_energy_dc_rapl_msr_machine']['unit'], 'J', data['psu_energy_dc_rapl_msr_machine']['data']['PSYS_0']['data']),
-        'SCI': get_values(data['psu_carbon_dc_rapl_msr_machine']['unit'], 'g', data['psu_carbon_dc_rapl_msr_machine']['data']['PSYS_0']['data']),
-        'Max Memory': get_values(data['memory_used_cgroup_container']['unit'], 'MB', data['memory_used_cgroup_container']['data']['bench-service']['data']),
+        'Carbon': get_values(data['psu_carbon_dc_rapl_msr_machine']['unit'], 'gCO2e', data['psu_carbon_dc_rapl_msr_machine']['data']['PSYS_0']['data']),
+        'Max Memory': get_values(data['memory_used_cgroup_container']['unit'], 'MB', data['memory_used_cgroup_container']['data']['bench-service']['data'], field='max'),
         'Duration': get_values(data['phase_time_syscall_system']['unit'], 's', data['phase_time_syscall_system']['data']['[SYSTEM]']['data']),
         'Disk Data': get_values(data['disk_total_cgroup_container']['unit'], 'MB', data['disk_total_cgroup_container']['data']['bench-service']['data']),
         'Network traffic': get_values(data['network_total_cgroup_container']['unit'], 'MB', data['network_total_cgroup_container']['data']['bench-service']['data']),
-#        'Carbon': get_values(data['psu_carbon_dc_rapl_msr_machine']['unit'], 'g', data['psu_carbon_dc_rapl_msr_machine']['data']['PSYS_0']['data']),
     }
 
 def get_data(data):
 
     return {
-        'INSTALL': get_phase(data['data']['data']['install']),
-        'IDLE': get_phase(data['data']['data']['idle']),
-        'RUN': get_phase(data['data']['data']['run']),
-        'UNINSTALL': get_phase(data['data']['data']['uninstall']),
+        'INSTALL': get_phase(data['data']['data']['install']['data']),
+        'IDLE': get_phase(data['data']['data']['idle']['data']),
+        'RUN': get_phase(data['data']['data']['run']['data']),
+        'UNINSTALL': get_phase(data['data']['data']['uninstall']['data']),
     }
 
 def main():
